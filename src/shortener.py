@@ -4,7 +4,8 @@ import unicodedata
 from urllib.parse import urlsplit
 
 from src.base62 import encode
-from src.hash_table import HashTable
+from src.hash_table import ChainingHashTable
+from src.linear_probing import LinearProbingTable
 
 
 class Shortener:
@@ -12,8 +13,9 @@ class Shortener:
         if table_type not in ("chaining", "linear"):
             raise ValueError("table_type must be 'chaining' or 'linear'")
         self.table_type = table_type
-        self.url_to_code = HashTable(capacity, max_load, table_type)
-        self.code_to_url = HashTable(capacity, max_load, table_type)
+        table_class = ChainingHashTable if table_type == "chaining" else LinearProbingTable
+        self.url_to_code = table_class(capacity, max_load)
+        self.code_to_url = table_class(capacity, max_load)
         self._next_code = 0
 
     @staticmethod
