@@ -103,7 +103,8 @@ def make_handler(shortener):
             scheme = self.headers.get("X-Forwarded-Proto", "http").split(",", 1)[0].strip().lower()
             if scheme not in ("http", "https"):
                 scheme = "http"
-            host = self.headers.get("Host", "localhost:8000")
+            host = self.headers.get("X-Forwarded-Host", self.headers.get("Host", "localhost:8000"))
+            host = host.split(",", 1)[0].strip() or self.headers.get("Host", "localhost:8000")
             return f"{scheme}://{host}"
 
         def _send_html(self, content, status=200):

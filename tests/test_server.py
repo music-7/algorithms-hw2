@@ -40,6 +40,7 @@ class ShortenerServerTests(unittest.TestCase):
 
     def test_shorten_displays_link_and_short_path_redirects(self):
         destination = "https://example.com/a?b=c"
+        code = self.shortener.shorten(destination)
         status, _, body = self.request(
             "POST",
             "/",
@@ -49,11 +50,40 @@ class ShortenerServerTests(unittest.TestCase):
 
         self.assertEqual(status, 200)
         self.assertIn("http://127.0.0.1:", body)
-        self.assertIn("/s/0", body)
-        status, headers, _ = self.request("GET", "/s/0")
+        self.assertIn(f"/s/{code}", body)
+        status, headers, _ = self.request("GET", f"/s/{code}")
 
         self.assertEqual(status, 302)
         self.assertEqual(dict(headers)["Location"], destination)
+
+    def test_short_links_use_forwarded_host_and_protocol(self):
+        status, _, body = self.request(
+            "POST",
+            "/",
+            body=urlencode({"url": "https://forwarded.example/path"}),
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Host": "internal:8000",
+                "X-Forwarded-Host": "short.example, proxy.internal",
+                "X-Forwarded-Proto": "https, http",
+            },
+        )
+
+        self.assertEqual(status, 200)
+        self.assertIn("https://short.example/s/", body)
+        self.assertNotIn("internal:8000", body)
+
+        status, _, body = self.request(
+            "GET",
+            "/table",
+            headers={
+                "Host": "internal:8000",
+                "X-Forwarded-Host": "short.example",
+                "X-Forwarded-Proto": "https",
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("https://short.example/s/", body)
 
     def test_table_shows_chained_nodes_and_expandable_horner_steps(self):
         self.shortener.shorten("https://google.com")
